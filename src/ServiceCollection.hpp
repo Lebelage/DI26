@@ -31,6 +31,26 @@ namespace di {
 
     class ServiceCollection {
     public:
+
+        template <template <class> concept Requirement, class... Impls>
+        const std::vector<ServiceVariant<Impls...>>& GetSingletons() const {
+            using Services = std::vector<ServiceVariant<Impls...>>;
+            const auto id = GetRequirementId<Requirement, Impls...>();
+            return std::any_cast<const Services&>(collection_.at(id));
+        }
+
+        template <template <class> concept Requirement, class... Impls>
+        const std::vector<ServiceVariant<Impls...>>* FindSingletons() const {
+            using Services = std::vector<ServiceVariant<Impls...>>;
+            const auto id = GetRequirementId<Requirement, Impls...>();
+            const auto entry = collection_.find(id);
+            if (entry == collection_.end()) {
+                return nullptr;
+            }
+
+            return std::any_cast<Services>(&entry->second);
+        }
+
         template <template <class> concept Requirement, class... Impls, class... Args>
             requires(sizeof...(Impls) > 0) && (Requirement<Impls> && ...) &&
                     (std::constructible_from<Impls, Args...> && ...) &&

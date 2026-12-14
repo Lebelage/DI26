@@ -2,16 +2,17 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "clang-cl",
+      "name": "clang64",
+      "displayName": "MSYS2 CLANG64",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/cmake-build-clang-cl",
+      "binaryDir": "${sourceDir}/cmake-build-clang64",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_BUILD_TYPE": "Debug"
       }
     }
   ],
   "buildPresets": [
-    { "name": "clang-cl", "configurePreset": "clang-cl" }
+    { "name": "clang64", "configurePreset": "clang64" }
   ]
 }
