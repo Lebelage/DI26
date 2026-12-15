@@ -14,7 +14,13 @@
 #include <variant>
 #include <vector>
 
+#include "ServiceProvider.hpp"
+
 namespace di {
+
+    /// Lifetimes types
+    enum class ServiceLifetimeType { Singleton, Transient, Scoped };
+
     /// Implementation variants type
     template <class... Impls>
     using ServiceVariant = std::variant<std::shared_ptr<Impls>...>;
@@ -29,60 +35,84 @@ namespace di {
         return std::type_index(typeid(RequirementKey<Requirement, Impls...>));
     };
 
-    class ServiceCollection {
-    public:
+    template <template <class> concept Requirement, class Impl,
+              ServiceLifetimeType Lifetime = ServiceLifetimeType::Singleton>
+        requires Requirement<Impl>
+    struct Registration {
+        using RequirementKey = di::RequirementKey<Requirement>;
+        using Implementation = Impl;
+        static constexpr auto lifetime = Lifetime;
+    };
 
-        template <template <class> concept Requirement, class... Impls>
-        const std::vector<ServiceVariant<Impls...>>& GetSingletons() const {
-            using Services = std::vector<ServiceVariant<Impls...>>;
-            const auto id = GetRequirementId<Requirement, Impls...>();
-            return std::any_cast<const Services&>(collection_.at(id));
-        }
+    template <class Registration>
+    struct ServiceSlot {
+        using Implementation = Registration::Implementation;
 
-        template <template <class> concept Requirement, class... Impls>
-        const std::vector<ServiceVariant<Impls...>>* FindSingletons() const {
-            using Services = std::vector<ServiceVariant<Impls...>>;
-            const auto id = GetRequirementId<Requirement, Impls...>();
-            const auto entry = collection_.find(id);
-            if (entry == collection_.end()) {
-                return nullptr;
-            }
-
-            return std::any_cast<Services>(&entry->second);
-        }
-
-        template <template <class> concept Requirement, class... Impls, class... Args>
-            requires(sizeof...(Impls) > 0) && (Requirement<Impls> && ...) &&
-                    (std::constructible_from<Impls, Args...> && ...) &&
-                    (sizeof...(Impls) == 1 || sizeof...(Args) == 0)
-        ServiceCollection& AddSingleton(Args&&... args) {
-            using Services = std::vector<ServiceVariant<Impls...>>;
-
-            Services registrations{};
-
-            registrations.reserve(sizeof...(Impls));
-
-            [&]<std::size_t... Indices>(std::index_sequence<Indices...>) {
-                (registrations.emplace_back(std::in_place_index<Indices>,
-                                            std::make_shared<Impls>(std::forward<Args>(args)...)),
-                 ...);
-            }(std::index_sequence_for<Impls...>{});
-
-            const auto id = GetRequirementId<Requirement, Impls...>();
-
-            auto [entry, inserted] = collection_.try_emplace(id, std::move(registrations));
-
-            if (!inserted) {
-                auto& services = std::any_cast<Services&>(entry->second);
-                services.append_range(std::views::as_rvalue(registrations));
-            }
-
-            return *this;
+        std::shared_ptr<Implementation> GetOrCreate() {
+            std::call_once(initialized, [this] { instance = std::make_shared<Implementation>(); });
         };
 
-    private:
-        std::unordered_map<std::type_index, std::any> collection_;
+        std::once_flag initialized;
+        std::shared_ptr<Implementation> instance;
     };
+
+    template <class... Registrations>
+    class ServiceCollection {
+    public:
+        static constexpr ServiceCollection Create() {
+            return ServiceCollection{};
+        }
+
+    private:
+        constexpr ServiceCollection() = default;
+
+    public:
+    public:
+
+        template <template <class> concept Requirement>
+        static consteval auto MatchingIndices() {
+            constexpr std::array<bool, sizeof...(Registrations)> matches = {
+                std::same_as<di::RequirementKey<Requirement>, typename Registrations::RequirementKey>...};
+
+            std::array<std::size_t, std::ranges::count(matches, true)> indices{};
+            std::size_t next = 0;
+
+            for (std::size_t index = 0; index < matches.size(); ++index) {
+                if (matches[index]) {
+                    indices[next++] = index;
+                }
+            }
+            return indices;
+        }
+
+    private:
+        friend class ServiceProvider;
+
+        using Slots = std::tuple<ServiceSlot<Registrations>...>;
+
+        template <std::size_t Index>
+        using RegistrationAt = std::tuple_element_t<Index, std::tuple<Registrations...>>;
+    };
+
+    /// Registration list to pipeline registration
+    template <class... Entries>
+    struct RegistrationList {
+        static constexpr auto Create() {
+            return RegistrationList<>{};
+        }
+
+        template <template <class> concept Requirement, class Impl,
+                  ServiceLifetimeType Lifetime = ServiceLifetimeType::Singleton>
+        static constexpr auto Add() {
+            using Entry = Registration<Requirement, Impl, Lifetime>;
+            return RegistrationList<Entries..., Entry>{};
+        }
+
+        static constexpr auto Build() {
+            return ServiceCollection<Entries...>::Create();
+        }
+    };
+
 } // namespace di
 
 #endif // DI26_SERVICECOLLECTION_HPP

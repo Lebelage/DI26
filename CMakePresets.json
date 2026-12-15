@@ -10,9 +10,26 @@
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_BUILD_TYPE": "Debug"
       }
+    },
+    {
+      "name": "macos-clang",
+      "displayName": "macOS LLVM Clang",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/cmake-build-macos-clang",
+      "toolchainFile": "${sourceDir}/cmake/macos-llvm.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_OSX_SYSROOT": "macosx"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "clang64", "configurePreset": "clang64" }
+    { "name": "clang64", "configurePreset": "clang64" },
+    { "name": "macos-clang", "configurePreset": "macos-clang" }
   ]
 }
