@@ -1,0 +1,15 @@
+add_executable(di26_benchmark EXCLUDE_FROM_ALL ServiceProviderBenchmark.cpp)
+target_link_libraries(di26_benchmark PRIVATE DI26::di26)
+
+find_path(DI26_BOOST_DI_INCLUDE_DIR NAMES boost/di.hpp)
+if(DI26_BOOST_DI_INCLUDE_DIR)
+    find_path(DI26_BOOST_DI_EXTENSIONS_INCLUDE_DIR NAMES boost/di/extension/scopes/shared.hpp
+        HINTS "${DI26_BOOST_DI_INCLUDE_DIR}" "${DI26_BOOST_DI_INCLUDE_DIR}/../extension/include")
+    add_executable(di26_boost_di_benchmark EXCLUDE_FROM_ALL ServiceProviderBenchmark.cpp)
+    target_link_libraries(di26_boost_di_benchmark PRIVATE DI26::di26)
+    target_compile_definitions(di26_boost_di_benchmark PRIVATE DI26_BENCHMARK_BOOST_DI)
+    target_include_directories(di26_boost_di_benchmark SYSTEM PRIVATE "${DI26_BOOST_DI_INCLUDE_DIR}")
+    if(DI26_BOOST_DI_EXTENSIONS_INCLUDE_DIR)
+        target_include_directories(di26_boost_di_benchmark SYSTEM PRIVATE "${DI26_BOOST_DI_EXTENSIONS_INCLUDE_DIR}")
+    endif()
+endif()

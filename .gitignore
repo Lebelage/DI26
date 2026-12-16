@@ -1,3 +1,6 @@
 # Project exclude paths
+/.idea/
 /cmake-build-clang64/
 /cmake-build-macos-clang/
+/benchmarks/dotnet/bin/
+/benchmarks/dotnet/obj/
